@@ -2737,11 +2737,11 @@ function rowsToShoes(rows){
     // Seasonal pricing: when "Seasonal Sale" is TRUE AND "Seasonal Price" holds
     // a valid number, that seasonal price becomes the customer price everywhere
     // (grid, filters, sorting, cart, WhatsApp order). Otherwise - sale off, or
-    // seasonal price blank/invalid - the normal "Price" applies, exactly as before.
+    // seasonal price blank, zero, or not lower than the normal Price - the normal
+    // "Price" applies, exactly as before.
     const isSeasonal = toBool(getRowValue(r, "Seasonal Sale", "Seasonal_Sale", "seasonal_sale"));
     const seasonalPrice = Math.round(parseFloat(String(getRowValue(r, "Seasonal Price", "Seasonal_Price", "seasonal_price")).replace(/[^\d.]/g, ""))) || 0;
-    const seasonalPriceActive = isSeasonal && seasonalPrice > 0;
-    if(isSeasonal && !seasonalPriceActive) console.warn(`[SNEAKIX] "${name}" has Seasonal Sale = TRUE but no valid Seasonal Price - using the regular Price.`);
+    const seasonalPriceActive = isSeasonal && seasonalPrice > 0 && seasonalPrice < regularPrice;
 
     let price = regularPrice, marketPrice = sheetMarketPrice, isSale = sheetIsSale;
     if(seasonalPriceActive){
