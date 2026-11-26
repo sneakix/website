@@ -723,10 +723,10 @@
   .offer-card.offer-2000{ background:linear-gradient(135deg, #161616 0%, #3a3a3a 100%); }
   /* Special/seasonal offers card - maroon-to-gold so it reads as
      "special occasion" against the other 3 (which are plain price
-     tiers). Swap images/seasonal-sale.jpg for the current festival's
+     tiers). Swap images/christmas-landscape.jpg for the current festival's
      photo whenever the season changes; the color works year-round so it
      doesn't need to change too. */
-  .offer-card.offer-seasonal{ background:linear-gradient(135deg, #7a0c2e 0%, #d4a017 100%); }
+  .offer-card.offer-seasonal{ background:linear-gradient(135deg, #8b1a1a 0%, #165b33 100%); }
 
   /* Homepage-only: the seasonal offer gets a wide banner card instead of
      the portrait offer-card style above (that style stays for the Offers
@@ -737,7 +737,7 @@
     display:block; position:relative; width:100%; overflow:hidden;
     border:none; padding:0; cursor:pointer;
     border-radius:var(--radius-lg);
-    background:linear-gradient(135deg, #7a0c2e 0%, #d4a017 100%);
+    background:linear-gradient(135deg, #8b1a1a 0%, #165b33 100%);
     aspect-ratio:21/9;
     margin-bottom:14px;
     box-shadow:var(--shadow-2);
@@ -2051,13 +2051,13 @@
          updateSeasonalCardVisibility). To run a seasonal sale: flag the
          products in the sheet and this banner appears automatically; clear
          the flags and it disappears automatically. To reskin it for a
-         new festival, just replace images/seasonal-sale.jpg and edit
+         new festival, just replace images/christmas-landscape.jpg and edit
          the label text below - no other changes needed. Homepage-only
          wide banner treatment; the Offers page's own tier strip keeps
          its separate compact seasonal card (.offer-card-compact), untouched. -->
-    <button class="offer-seasonal-banner" id="seasonalOfferCard" style="display:none" onclick="selectPriceTierHero('seasonal')" aria-label="Shop Onam Special Offer">
-      <img class="offer-seasonal-banner-img" src="images/seasonal-sale.jpg" alt="" onerror="this.remove()">
-      <span class="offer-seasonal-banner-label">Onam<br>Special Offer</span>
+    <button class="offer-seasonal-banner" id="seasonalOfferCard" style="display:none" onclick="selectPriceTierHero('seasonal')" aria-label="Shop Christmas &amp; New Year Sale">
+      <img class="offer-seasonal-banner-img" src="images/christmas-landscape.jpg" alt="" onerror="this.remove()">
+      <span class="offer-seasonal-banner-label">Christmas &amp;<br>New Year Sale</span>
     </button>
 
     <div class="offers-strip">
@@ -2632,6 +2632,14 @@ const SITE_URL = "https://sneakix.pages.dev/"; // <-- must exactly match whereve
 // small icon next to the heart on product cards. Inherits its colour from CSS.
 const WA_ICON_SVG = '<svg class="wa-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>';
 
+// ---------- Seasonal sale branding ----------
+// Rename the seasonal sale for the next festival here (plus the two images:
+// images/christmas-landscape.jpg = landscape banner, images/christmas-portrait.jpg
+// = portrait tile). Used by the homepage banner, Offers tier strip, page heading
+// and breadcrumb.
+const SEASONAL_SALE_NAME = "Christmas & New Year Sale";
+const SEASONAL_SALE_LABEL_HTML = "Christmas &amp;<br>New Year Sale";
+
 // ---------- Analytics event tracking (GA4) ----------
 // Sends custom events to Google Analytics so you can see what customers
 // search for, click, and where they drop off in the cart/checkout flow.
@@ -2718,7 +2726,34 @@ function rowsToShoes(rows){
     // photo URL breaks that tie, since duplicate-name rows still have
     // different images.
     const idBasis = explicitId || `${brand}|${name}|${category}|${images[0] || ""}`;
-    const price = parseInt(r["Price"], 10) || 0;
+    const regularPrice = parseInt(r["Price"], 10) || 0;
+    const sheetIsSale = toBool(r["Sale"]);
+    const sheetMarketPrice = (() => {
+      const raw = r["Market Price"];
+      if(!raw || !raw.trim()) return null;
+      const n = parseInt(raw, 10);
+      return isNaN(n) ? null : n;
+    })();
+    // Seasonal pricing: when "Seasonal Sale" is TRUE AND "Seasonal Price" holds
+    // a valid number, that seasonal price becomes the customer price everywhere
+    // (grid, filters, sorting, cart, WhatsApp order). Otherwise - sale off, or
+    // seasonal price blank/invalid - the normal "Price" applies, exactly as before.
+    const isSeasonal = toBool(getRowValue(r, "Seasonal Sale", "Seasonal_Sale", "seasonal_sale"));
+    const seasonalPrice = Math.round(parseFloat(String(getRowValue(r, "Seasonal Price", "Seasonal_Price", "seasonal_price")).replace(/[^\d.]/g, ""))) || 0;
+    const seasonalPriceActive = isSeasonal && seasonalPrice > 0;
+    if(isSeasonal && !seasonalPriceActive) console.warn(`[SNEAKIX] "${name}" has Seasonal Sale = TRUE but no valid Seasonal Price - using the regular Price.`);
+
+    let price = regularPrice, marketPrice = sheetMarketPrice, isSale = sheetIsSale;
+    if(seasonalPriceActive){
+      price = seasonalPrice;
+      // "Was" price shown struck through: the regular Price, or the sheet's
+      // Market Price if Sale is on and that one is higher.
+      marketPrice = (sheetIsSale && sheetMarketPrice !== null && sheetMarketPrice > regularPrice) ? sheetMarketPrice : regularPrice;
+      if(marketPrice > price) isSale = true;
+    }
+    // Keep a reference price only when it produces a real discount, so the
+    // cart can never show a strikethrough the product page doesn't.
+    if(!(isSale && marketPrice !== null && marketPrice > price)) marketPrice = null;
     // Quality is its own sheet column now - only 7A / 10A / UA / Semi UA
     // are recognized (case-insensitive); anything else is ignored, see
     // qualityLabel(). Stored raw here.
@@ -2742,12 +2777,9 @@ function rowsToShoes(rows){
       // "Market Price" is an optional, higher reference price used only to
       // show a strikethrough + compute a discount %. "Price" is ALWAYS the
       // actual selling price shown prominently - it is never struck through.
-      marketPrice: (() => {
-        const raw = r["Market Price"];
-        if(!raw || !raw.trim()) return null;
-        const n = parseInt(raw, 10);
-        return isNaN(n) ? null : n;
-      })(),
+      marketPrice,
+      regularPrice,
+      seasonalPrice: seasonalPriceActive ? seasonalPrice : null,
       sizeSystem: (r["Size System"] || "EU").trim(),
       sizes: (r["Sizes"] || "").trim(),
       soldOutSizes: toIntList(r["Sold Out Sizes"]),
@@ -2758,14 +2790,14 @@ function rowsToShoes(rows){
       soldOutAll: /^all$/i.test((r["Sold Out Sizes"] || "").trim()),
       codAvailable: toBool(r["COD Available"]),
       isNew: toBool(r["New Arrival"]),
-      isSale: toBool(r["Sale"]),
+      isSale,
       // Per-product flag for the homepage "Special Offers" card - mark
       // any product TRUE to include it in the current seasonal sale. The
       // card on the Welcome Page auto-shows/hides based on whether ANY
       // product is currently flagged (see hasSeasonalOffer), so turning a
       // season "off" is just clearing this column back to FALSE/blank for
       // every row - no code change needed.
-      isSeasonal: toBool(getRowValue(r, "Seasonal Sale", "Seasonal_Sale", "seasonal_sale")),
+      isSeasonal,
       // "1" and "2" both list the product; "0", blank, or anything else
       // keeps it out of the catalog entirely. "2" additionally gets sort
       // priority in the default view (see listedPriority + the "latest"
@@ -4490,7 +4522,11 @@ function updateKidsVisibility(){
 
 function updateSeasonalCardVisibility(){
   const card = document.getElementById("seasonalOfferCard");
-  if(card) card.style.display = hasSeasonalOffer ? "" : "none";
+  if(!card) return;
+  card.style.display = hasSeasonalOffer ? "" : "none";
+  card.setAttribute("aria-label", `Shop ${SEASONAL_SALE_NAME}`);
+  const label = card.querySelector(".offer-seasonal-banner-label");
+  if(label) label.innerHTML = SEASONAL_SALE_LABEL_HTML;
 }
 
 // Nav active-state highlighting + the Back button's visibility, shared
@@ -4543,7 +4579,7 @@ function updatePageChrome(){
   else if(activeFilter === "under1000") label = "Under ₹1,000";
   else if(activeFilter === "under1500") label = "Under ₹1,500";
   else if(activeFilter === "under2000") label = "Under ₹2,000";
-  else if(activeFilter === "seasonal") label = "Onam Special Offer";
+  else if(activeFilter === "seasonal") label = SEASONAL_SALE_NAME;
 
   if(heading){ heading.textContent = label; heading.style.display = ""; }
   if(tiles) tiles.style.display = isPlainAllProducts ? "grid" : "none";
@@ -4572,7 +4608,7 @@ function renderOffersTierStrip(el, isOffersTier){
   // quietly goes back to 3 tiles the moment the sheet's Seasonal Sale
   // column is cleared, no code change needed.
   if(hasSeasonalOffer){
-    tiers.unshift({ key:"seasonal", cls:"offer-seasonal", img:"images/seasonal-sale.jpg", label:"Onam<br>Special Offer" });
+    tiers.unshift({ key:"seasonal", cls:"offer-seasonal", img:"images/christmas-portrait.jpg", label:SEASONAL_SALE_LABEL_HTML });
   }
   el.style.display = "flex";
   el.innerHTML = tiers.map(t => `
@@ -4615,7 +4651,7 @@ function buildSectionBreadcrumbSegs(){
     segs.push({ label: QUICK_FILTER_LABELS[activeFilter], onclick:`selectPriceTierHero('${activeFilter}')` });
   } else if(activeFilter === "seasonal"){
     segs.push({ label:"Offers", onclick:"goToOffers()" });
-    segs.push({ label:"Onam Special Offer", onclick:"selectPriceTierHero('seasonal')" });
+    segs.push({ label: SEASONAL_SALE_NAME, onclick:"selectPriceTierHero('seasonal')" });
   } else {
     segs.push({ label:"Shop", onclick:"showAllProducts()" });
   }
