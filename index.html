@@ -2014,7 +2014,7 @@
   <button class="secondary-nav-btn" id="navMensBtn" onclick="selectGenderCategory('mens')">Men's</button>
   <button class="secondary-nav-btn" id="navWomensBtn" onclick="selectGenderCategory('womens')">Women's</button>
   <button class="secondary-nav-btn" id="navKidsBtn" data-kids-entry onclick="selectGenderCategory('kids')">Kid's</button>
-  <button class="secondary-nav-btn" id="navOffersBtn" onclick="goToOffers()">Offers</button>
+  <button class="secondary-nav-btn" id="navOffersBtn" onclick="goToOffers()">Budget &amp; offers</button>
   <button class="secondary-nav-btn" id="navPremiumBtn" onclick="selectPriceTierHero('premium3000')">Premium</button>
 </nav>
 
@@ -2040,11 +2040,11 @@
     <img src="images/home-hero-banner.jpg" alt="" onerror="this.remove()">
     <div class="home-hero-ctas">
       <button class="home-hero-btn home-hero-btn-shop" onclick="showAllProducts()">Shop</button>
-      <button class="home-hero-btn home-hero-btn-offers" onclick="goToOffers()">Offers</button>
+      <button class="home-hero-btn home-hero-btn-offers" onclick="goToOffers()">Budget &amp; offers</button>
     </div>
   </div>
   <section class="offers-section" id="offersSection">
-    <h2 class="offers-heading">Offers</h2>
+    <h2 class="offers-heading">Budget &amp; offers</h2>
 
     <!-- Special Offers: hidden by default, JS shows it only when at
          least one product has "Seasonal Sale" = TRUE in the sheet (see
@@ -2165,7 +2165,7 @@
   <div class="footer-links-section">
     <div class="footer-link-grid">
       <button onclick="showAllProducts()">Shop</button>
-      <button onclick="goToOffers()">Offers</button>
+      <button onclick="goToOffers()">Budget &amp; offers</button>
       <button onclick="selectGenderCategory('mens')">Men's</button>
       <button onclick="selectGenderCategory('womens')">Women's</button>
       <button data-kids-entry onclick="selectGenderCategory('kids')">Kid's</button>
@@ -2207,7 +2207,7 @@
     <button class="hamburger-link" onclick="closeHamburger(); selectGenderCategory('mens')">Men's Footwear</button>
     <button class="hamburger-link" onclick="closeHamburger(); selectGenderCategory('womens')">Women's Footwear</button>
     <button class="hamburger-link" data-kids-entry onclick="closeHamburger(); selectGenderCategory('kids')">Kid's Footwear</button>
-    <button class="hamburger-link" onclick="closeHamburger(); goToOffers();">Offers</button>
+    <button class="hamburger-link" onclick="closeHamburger(); goToOffers();">Budget &amp; offers</button>
     <button class="hamburger-link" onclick="closeHamburger(); selectPriceTierHero('premium3000')">Premium</button>
 
     <a class="hamburger-link wa-link" id="hamburgerWaBtn" href="#" target="_blank" rel="noopener" onclick="closeHamburger()">Contact Us</a>
@@ -4374,7 +4374,7 @@ function renderFilterStrip(){
 // "under2000"/"premium3000", which no longer have a pill of their own here
 // but still need a human-readable label for the removable chip in the
 // selected-filters row (see renderSelectedFilters).
-const QUICK_FILTER_LABELS = { offers:"Offers", under1000:"Under ₹1,000", under1500:"Under ₹1,500", under2000:"Under ₹2000", premium3000:"Premium" };
+const QUICK_FILTER_LABELS = { offers:"Budget & offers", under1000:"Under ₹1,000", under1500:"Under ₹1,500", under2000:"Under ₹2000", premium3000:"Premium" };
 
 function setFilter(key){
   activeFilter = key;
@@ -4617,7 +4617,7 @@ function updatePageChrome(){
   else if(activeGender === "W") label = "Women's Footwear";
   else if(activeGender === "K") label = "Kids' Footwear";
   else if(activeFilter === "premium3000") label = "Premium";
-  else if(activeFilter === "offers") label = "Offers";
+  else if(activeFilter === "offers") label = "Budget & offers";
   else if(activeFilter === "under1000") label = "Under ₹1,000";
   else if(activeFilter === "under1500") label = "Under ₹1,500";
   else if(activeFilter === "under2000") label = "Under ₹2,000";
@@ -4687,12 +4687,12 @@ function buildSectionBreadcrumbSegs(){
   } else if(activeFilter === "premium3000"){
     segs.push({ label:"Premium", onclick:"selectPriceTierHero('premium3000')" });
   } else if(activeFilter === "offers"){
-    segs.push({ label:"Offers", onclick:"goToOffers()" });
+    segs.push({ label:"Budget & offers", onclick:"goToOffers()" });
   } else if(activeFilter === "under1000" || activeFilter === "under1500" || activeFilter === "under2000"){
-    segs.push({ label:"Offers", onclick:"goToOffers()" });
+    segs.push({ label:"Budget & offers", onclick:"goToOffers()" });
     segs.push({ label: QUICK_FILTER_LABELS[activeFilter], onclick:`selectPriceTierHero('${activeFilter}')` });
   } else if(activeFilter === "seasonal"){
-    segs.push({ label:"Offers", onclick:"goToOffers()" });
+    segs.push({ label:"Budget & offers", onclick:"goToOffers()" });
     segs.push({ label: SEASONAL_SALE_NAME, onclick:"selectPriceTierHero('seasonal')" });
   } else {
     segs.push({ label:"Shop", onclick:"showAllProducts()" });
