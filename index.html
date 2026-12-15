@@ -44,7 +44,7 @@
     document.documentElement.classList.add("deep-link-pending");
   }
 </script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js" integrity="sha512-dfX5uYVXzyU8+KHqj8bjo7UkOdg18PaOtpa48djpNbZHwExddghZ+ZmzWT06R5v6NSk3ZUfsH6FNEDepLx9hPQ==" crossorigin="anonymous"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -2516,7 +2516,8 @@
 </div>
 
 <!-- Checkout sheet -->
-<div class="overlay" id="checkoutOverlay" onclick="if(event.target===this) closeSheet('checkoutOverlay')">
+<!-- Clarity: mask the whole checkout (name/address/phone) in session recordings -->
+<div class="overlay" id="checkoutOverlay" data-clarity-mask="True" onclick="if(event.target===this) closeSheet('checkoutOverlay')">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="checkoutHeading">
     <button class="close-x" onclick="closeSheet('checkoutOverlay')" aria-label="Close">✕</button>
     <div class="sheet-handle"></div>
@@ -2647,6 +2648,17 @@ const SEASONAL_SALE_LABEL_HTML = "Christmas &amp;<br>New Year Sale";
 function trackEvent(name, params){
   try {
     if(typeof gtag === "function") gtag('event', name, params || {});
+  } catch(e){ /* analytics should never break the site */ }
+  // Separate try so a blocked/failed GA never skips Clarity (and vice versa).
+  // Tags let Clarity filter recordings, e.g. "sessions that reached checkout".
+  try {
+    if(typeof clarity === "function"){
+      const p = params || {};
+      clarity("event", name);
+      if(name === "view_item" && p.item_name) clarity("set", "last_product", String(p.item_name).slice(0, 100));
+      else if(name === "search" && p.search_term) clarity("set", "last_search", String(p.search_term).slice(0, 100));
+      else if(name === "add_to_cart" || name === "begin_checkout" || name === "generate_lead") clarity("set", "cart_stage", name);
+    }
   } catch(e){ /* analytics should never break the site */ }
 }
 const FACEBOOK_URL = "https://facebook.com/sneakix0"; // <-- verify this matches your actual Page URL
@@ -3363,7 +3375,32 @@ function loadCartFromStorage(){
   }
 }
 
-let cart = loadCartFromStorage();
+// localStorage is editable by the shopper, so never trust a stored cart as-is.
+// Every line is rebuilt with strict types here (numbers stay numbers, qty is
+// bounded, codAvailable can only be a real true). Anything malformed is dropped
+// instead of being injected into innerHTML / inline onclick later.
+function cleanCartLine(l){
+  if(!l || typeof l !== "object") return null;
+  const isNum = v => typeof v === "number" && Number.isFinite(v);
+  if(!Number.isInteger(l.shoeId) || !isNum(l.price) || l.price < 0 || !isNum(l.size) || !isNum(l.qty)) return null;
+  const qty = Math.min(99, Math.floor(l.qty));
+  if(qty < 1) return null;
+  return {
+    shoeId: l.shoeId,
+    name: String(l.name ?? ""),
+    brand: String(l.brand ?? ""),
+    price: l.price,
+    marketPrice: (isNum(l.marketPrice) && l.marketPrice >= 0) ? l.marketPrice : null,
+    size: l.size,
+    sizeSystem: String(l.sizeSystem ?? ""),
+    image: String(l.image ?? ""),
+    link: String(l.link ?? ""),
+    codAvailable: l.codAvailable === true,
+    qty
+  };
+}
+
+let cart = loadCartFromStorage().map(cleanCartLine).filter(Boolean);
 const selections = {};
 const quantities = {};          // shoeId -> chosen quantity on the item detail page, default 1
 let selectedShipping = "free";
@@ -4373,10 +4410,15 @@ function selectPriceTierHero(key){
 // Without this, any value containing an apostrophe (e.g. "Women's")
 // prematurely closes the JS string and silently breaks the click handler.
 function escForInlineJs(str){
-  return String(str)
-    .replace(/\\/g, "\\\\")
-    .replace(/'/g, "\\'")
-    .replace(/"/g, "&quot;");
+  // Order matters: JS-escape first, then HTML-escape. The browser decodes
+  // HTML entities in the attribute BEFORE the JS engine parses it, so a
+  // sheet value like  x&#39;);alert(1)//  used to decode into a real quote
+  // and break out of the string. Escaping "&" turns it into inert text.
+  return escapeHtml(
+    String(str)
+      .replace(/\\/g, "\\\\")
+      .replace(/'/g, "\\'")
+  );
 }
 
 // Category is now a pure shoe TYPE from the sheet (Shoes/Boots/Ballet/
@@ -6176,7 +6218,7 @@ function renderItemDetail(){
     </div>
     ${hasMultiplePhotos ? `
       <div class="lightbox-thumbs item-detail-thumbs">
-        ${shoe.images.map((src,i)=>`<img src="${src}" class="${i===itemDetailPhotoIndex?'active':''}" onclick="itemDetailPhotoGoTo(${i})" alt="View angle ${i+1}">`).join("")}
+        ${shoe.images.map((src,i)=>`<img src="${escapeHtml(src)}" class="${i===itemDetailPhotoIndex?'active':''}" onclick="itemDetailPhotoGoTo(${i})" alt="View angle ${i+1}">`).join("")}
       </div>
     ` : ""}
 
@@ -6198,7 +6240,7 @@ function renderItemDetail(){
         ${hasDiscount ? `<span class="price-was">₹${shoe.marketPrice}</span>` : ''}
       </div>
 
-      <div class="size-label" id="sizelabel-${shoe.id}">Select size (${shoe.sizeSystem})</div>
+      <div class="size-label" id="sizelabel-${shoe.id}">Select size (${escapeHtml(shoe.sizeSystem)})</div>
       <div class="sizes" id="sizes-${shoe.id}" role="group" aria-labelledby="sizelabel-${shoe.id}">${sizeButtons}</div>
       <div class="size-error" id="sizeError-${shoe.id}" role="alert" aria-live="assertive"></div>
 
@@ -6741,7 +6783,7 @@ function renderCartLines(){
       <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}">
       <div class="info">
         <div class="n">${escapeHtml(item.name)}</div>
-        <div class="m">${escapeHtml(item.brand)} · Size ${item.size} (${item.sizeSystem}) · Qty ${item.qty}</div>
+        <div class="m">${escapeHtml(item.brand)} · Size ${item.size} (${escapeHtml(item.sizeSystem)}) · Qty ${item.qty}</div>
         <div class="m">₹${item.price} each${cartDiscountPct !== null ? ` <span class="price-was">₹${item.marketPrice}</span> <span class="tag sale" style="vertical-align:1px;">${cartDiscountPct}% OFF</span>` : ''}${item.qty>1 ? ` · ₹${item.price*item.qty} total` : ''}</div>
       </div>
       <button class="remove" onclick="event.stopPropagation(); removeFromCart(${idx})">Remove</button>
@@ -6808,8 +6850,39 @@ function backToCart(){
   openCart();
 }
 
+// Last-chance check right before the WhatsApp message is built. The cart lives
+// in localStorage (editable by the shopper) and the catalogue may have changed
+// since items were added, so re-read live values from SHOES. Client-side only:
+// stops casual tampering and stale carts, NOT a determined user - the owner
+// still confirms every order in WhatsApp. Returns true if checkout may go on.
+function freshenCartForCheckout(){
+  if(!SHOES.length) return true; // catalogue not loaded - nothing to compare against
+  let changed = false;
+  cart = cart.filter(item => {
+    const shoe = SHOES.find(s => s.id === item.shoeId);
+    if(!shoe){ changed = true; return false; }
+    // Sold out now: drop the line, otherwise the shopper would be blocked here forever.
+    if(shoe.soldOutAll || (shoe.soldOutSizes || []).includes(item.size)){ changed = true; return false; }
+    if(shoe.price !== item.price || shoe.marketPrice !== item.marketPrice || shoe.codAvailable !== item.codAvailable){
+      item.price = shoe.price;
+      item.marketPrice = shoe.marketPrice;
+      item.codAvailable = shoe.codAvailable;
+      changed = true;
+    }
+    return true;
+  });
+  if(!changed) return true;
+  updateCartCount();
+  syncItemDetailCartState();
+  closeSheet("checkoutOverlay");
+  openCart();
+  showToast("Your cart changed (price or availability). Please review it before ordering.");
+  return false;
+}
+
 function submitOrder(e){
   e.preventDefault();
+  if(!freshenCartForCheckout()) return;
   // State must be a real state name picked/typed in full - "KL" or "Kerela" are rejected.
   if(!validateStateField(true)){
     const st = document.getElementById("f_state");
